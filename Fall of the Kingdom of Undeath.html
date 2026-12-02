@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fall of the Kingdom of Undeath</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a campaign table's playful verdict board, a little gothic
+   IDEA: a necromancer's ledger, ranked rows of the dead and living
+   PICTURE: the tier board itself, full width at top
+   COLOUR and TYPE: crypt plum ground, bone tiles, original tier colours; Cinzel + Alegreya Sans
+   LAYOUT: modest title, board, unranked pool, then tools */
+:root{color-scheme:light dark;--bg:light-dark(#efe7d8,#16101a);--panel:light-dark(#2a1f2e,#221827);--line:light-dark(#3d2f43,#33263a);--ink:light-dark(#1d1520,#efe6d2);--soft:light-dark(#5b4c5e,#b3a6ad);--bone:#f6efe0;--boneInk:#2a1f2e;--acc:#c0392b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(20px,4vw,44px) max(4vw,12px) 48px}
+h1{font:800 clamp(28px,5vw,46px)/1.05 Cinzel,Georgia,serif;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--soft);margin:0 0 18px;font-size:16px}
+.board{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 18px 40px -20px rgba(20,8,24,.6)}
+.row{display:flex;min-height:96px;border-bottom:1px solid var(--line)}
+.lab{flex:none;width:clamp(96px,18vw,150px);padding:8px;display:flex}
+.lab div{flex:1;border-radius:9px;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;font-weight:800;color:#1d1520;line-height:1.1;font-size:clamp(13px,1.8vw,17px);outline:none;cursor:text}
+.lab div:focus-visible{box-shadow:0 0 0 3px #fff}
+.drop{flex:1;display:flex;flex-wrap:wrap;align-content:center;gap:8px;padding:10px;transition:background .15s}
+.drop.over,.drop.target{background:rgba(255,255,255,.07)}
+.drop.target{outline:2px dashed rgba(255,255,255,.35);outline-offset:-6px;cursor:pointer}
+.empty{color:#8f8193;font-style:italic;font-size:14px;user-select:none}
+.tile{width:84px;height:84px;border-radius:10px;background:var(--bone);color:var(--boneInk);display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;font-weight:600;font-size:13px;line-height:1.15;cursor:grab;user-select:none;border:2px solid transparent;box-shadow:0 2px 0 #c9bca3,0 6px 12px -6px rgba(0,0,0,.6);position:relative;transition:transform .12s}
+.tile:hover{transform:translateY(-2px)}
+.tile.sel{border-color:var(--acc);transform:translateY(-3px) scale(1.04)}
+.tile.drag{opacity:.4}
+.tile .x{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:0;background:#2a1f2e;color:#fff;font-size:13px;line-height:22px;padding:0;cursor:pointer;display:none}
+.tile:hover .x,.tile.sel .x{display:block}
+.pool{padding:12px}
+.poolhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:#cbbfc6;font-size:14px;margin-bottom:8px}
+.pool .drop{min-height:100px;padding:4px;align-content:flex-start;border-radius:10px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+button,input{font:inherit;font-size:16px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font-weight:600;cursor:pointer}
+.btn.main{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+form{display:flex;gap:8px;flex-wrap:wrap}
+input{min-height:44px;border-radius:10px;border:1px solid var(--line);padding:0 12px;background:light-dark(#fff,#1f1623);color:var(--ink);width:200px}
+.note{color:var(--soft);font-size:14px;margin-top:12px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2a1f2e;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+#out{width:100%;margin-top:10px;min-height:150px;border-radius:10px;padding:10px;font:14px/1.4 ui-monospace,monospace;display:none;background:light-dark(#fff,#1f1623);color:var(--ink);border:1px solid var(--line)}
+@media(max-width:600px){.tile{width:70px;height:70px;font-size:12px}.row{min-height:84px}}
+@media(prefers-reduced-motion:reduce){.tile{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Fall of the Kingdom of Undeath</h1>
+  <p class="sub">Drag a character onto a row to rank them. On a phone, tap a character, then tap a row. Click a row's name to rename it.</p>
+  <div class="board" id="board"></div>
+  <div class="tools">
+    <button class="btn main" id="copy" type="button">Copy my ranking</button>
+    <form id="add"><input id="newName" placeholder="Add a character" maxlength="40" aria-label="New character name"><button class="btn" type="submit">Add</button></form>
+    <button class="btn" id="reset" type="button">Reset</button>
+  </div>
+  <textarea id="out" readonly aria-label="Your ranking as text"></textarea>
+  <p class="note">Your ranking saves in your own browser. Use "Copy my ranking" to paste it into the group chat.</p>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+const KEY='undeath-tier-v1';
+const TIERS=[
+ {name:'PEAK, everything after is dessert',c:'#ff7f7f'},
+ {name:'Good',c:'#ffbf7f'},
+ {name:'Needs to talk more.',c:'#ffff7f'},
+ {name:'Wouldnt even touch you with a 20ft spear',c:'#7dd3fc'},
+ {name:'Good Villian',c:'#bfff7f'},
+ {name:'Please give me information about this',c:'#7dd3fc'}];
+const CHARS=['Fred','Vairen','Crazy dave','Dragon','Servose','Ariesian Knight',"Yamato's past self",'Joseph','Bazu','Flora','Alana','Kassian',"Yamato's current self",'Bandit Guy','King','Two headed Giant','Toxis','Alice','Phili','Xeujeal'];
+const RENAME={'Secritone':'Servose','Arisian knight':'Ariesian Knight',"Yamoto's past self":"Yamato's past self","Yamoto's current self":"Yamato's current self",'Zajeal':'Xeujeal'};
+const fresh=()=>({tiers:TIERS.map(t=>({...t,items:[]})),pool:[...CHARS]});
+let st;try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!st||!Array.isArray(st.tiers))st=fresh();
+{const fix=l=>l.map(n=>RENAME[n]||n);st.pool=fix(st.pool);st.tiers.forEach(t=>t.items=fix(t.items))}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let sel=null,dragName=null;
+const board=document.getElementById('board');
+const listOf=k=>k==='pool'?st.pool:st.tiers[+k].items;
+const tile=n=>`<div class="tile${sel===n?' sel':''}" draggable="true" data-n="${esc(n)}" tabindex="0">${esc(n)}<button class="x" type="button" data-del="${esc(n)}" aria-label="Remove ${esc(n)}">×</button></div>`;
+const zone=(k,items)=>`<div class="drop${sel!==null?' target':''}" data-k="${k}">${items.length?items.map(tile).join(''):'<span class="empty">Empty, drop characters here</span>'}</div>`;
+function render(){
+  board.innerHTML=st.tiers.map((t,i)=>`<div class="row"><div class="lab"><div contenteditable="true" spellcheck="false" data-t="${i}" style="background:${esc(t.c)}">${esc(t.name)}</div></div>${zone(i,t.items)}</div>`).join('')+
+  `<div class="pool"><div class="poolhead"><span>Unranked · ${st.pool.length} waiting</span></div>${zone('pool',st.pool)}</div>`;
+}
+function remove(n){for(const k of ['pool',...st.tiers.keys()]){const l=listOf(k);const i=l.indexOf(n);if(i>-1){l.splice(i,1);return}}}
+function place(n,k,before){remove(n);const l=listOf(k);const i=before!=null?l.indexOf(before):-1;i>-1?l.splice(i,0,n):l.push(n);sel=null;save();render()}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),1800)}
+board.addEventListener('dragstart',e=>{const t=e.target.closest('.tile');if(!t)return;dragName=t.dataset.n;t.classList.add('drag');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',dragName)}catch(_){}});
+board.addEventListener('dragend',()=>{dragName=null;board.querySelectorAll('.drag,.over').forEach(x=>x.classList.remove('drag','over'))});
+board.addEventListener('dragover',e=>{const d=e.target.closest('.drop');if(!d||dragName===null)return;e.preventDefault();board.querySelectorAll('.over').forEach(x=>x!==d&&x.classList.remove('over'));d.classList.add('over')});
+board.addEventListener('drop',e=>{const d=e.target.closest('.drop');if(!d||dragName===null)return;e.preventDefault();const b=e.target.closest('.tile');place(dragName,d.dataset.k,b&&b.dataset.n!==dragName?b.dataset.n:null)});
+board.addEventListener('click',e=>{
+  const del=e.target.closest('[data-del]');
+  if(del){remove(del.dataset.del);if(sel===del.dataset.del)sel=null;save();render();return}
+  const t=e.target.closest('.tile');
+  if(t&&sel!==t.dataset.n){if(sel!==null){place(sel,t.closest('.drop').dataset.k,t.dataset.n);return}sel=t.dataset.n;render();return}
+  if(t){sel=null;render();return}
+  const d=e.target.closest('.drop');if(d&&sel!==null)place(sel,d.dataset.k,null);
+});
+board.addEventListener('keydown',e=>{const t=e.target.closest('.tile');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click()}
+  if(e.target.dataset.t!==undefined&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
+board.addEventListener('focusout',e=>{const i=e.target.dataset&&e.target.dataset.t;if(i===undefined)return;const v=e.target.textContent.trim();if(v){st.tiers[+i].name=v;save()}else render()});
+document.getElementById('add').addEventListener('submit',e=>{e.preventDefault();const inp=document.getElementById('newName');const v=inp.value.trim();if(!v)return;
+  const all=[...st.pool,...st.tiers.flatMap(t=>t.items)];if(all.includes(v)){toast('Already on the board');return}st.pool.push(v);inp.value='';save();render()});
+document.getElementById('reset').addEventListener('click',function(){if(this.dataset.arm){st=fresh();sel=null;save();render();this.textContent='Reset';delete this.dataset.arm;toast('Board reset')}else{this.dataset.arm=1;this.textContent='Click again to reset';setTimeout(()=>{this.textContent='Reset';delete this.dataset.arm},3000)}});
+document.getElementById('copy').addEventListener('click',async()=>{
+  const txt='Fall of the Kingdom of Undeath — my tier list\n\n'+st.tiers.map(t=>`${t.name}: ${t.items.join(', ')||'(none)'}`).join('\n')+(st.pool.length?`\n\nUnranked: ${st.pool.join(', ')}`:'');
+  const out=document.getElementById('out');out.value=txt;
+  try{await navigator.clipboard.writeText(txt);toast('Copied! Paste it in the chat');out.style.display='none'}
+  catch(e){out.style.display='block';out.focus();out.select();toast('Select the text below and copy it')}
+});
+render();
+}
+</script>
+</body>
+</html>
